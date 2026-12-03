@@ -1,0 +1,8 @@
+CREATE TRIGGER negCred
+    BEFORE UPDATE OF CreditScore ON Credit
+    REFERENCING OLD AS oCred NEW AS nCred
+    WHEN ((nCred.CreditScore < -1000) AND (SELECT RegulationCode FROM
+    Regulation JOIN User
+    WHERE UID = nCred.UID) = 'U2109'
+    )
+    (ROLLBACK WORK)
