@@ -3,7 +3,7 @@
 extract    files -> raw.*      all values as TEXT, file_id/row_no per row. One transaction per source.
 clean      raw.* -> clean.*    phase A, see clean/run.py. Stops if a rule count differs.
 integrate  clean.* -> public   phase B, one transaction. Copies only, no casts or checks.
-           Exception: ACS, IPEDS, ARWU, TIGER still read raw.* until their clean step exists.
+           Exception: ACS, IPEDS still read raw.* until their clean step exists.
 
 Examples (fish):
     python run_all.py --data-dir ../../data/raw --dsn "dbname=g24"

@@ -97,7 +97,7 @@ CHECKS = [
     ("Form D: issuers with a county (v_issuer_county)", "SELECT count(*) FROM v_issuer_county", None),
     ("Form D: sale dates before 1900 (kept as delivered)",
      "SELECT count(*) FROM filing WHERE sale_date < '1900-01-01'", None),
-    ("ARWU: damaged cells kept in rankingrawvalue", "SELECT count(*) FROM rankingrawvalue", None),
+    ("ARWU: original values of cells repaired from the reference (rankingrawvalue)", "SELECT count(*) FROM rankingrawvalue", None),
     ("ARWU: US universities without IPEDS unitid",
      "SELECT count(*) FROM rankeduniversity WHERE region_code = 'us' AND unitid IS NULL", None),
     ("ACS: annotation codes kept in demographicsflag", "SELECT count(*) FROM demographicsflag", None),

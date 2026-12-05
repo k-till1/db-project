@@ -1,4 +1,6 @@
-"""Clean rules, one file per source. Order = run order (HUD before Form D: dict_zip)."""
-from clean.rules import bds, bfs, cpi, formd, hud
+"""Clean rules, one file per source. Order = run order
+(TIGER first: dict_county for BFS, BDS, HUD. HUD before Form D: dict_zip)."""
+from clean.rules import arwu, bds, bfs, cpi, formd, hud, tiger
 
-SOURCES = {"cpi": cpi.RULES, "bfs": bfs.RULES, "bds": bds.RULES, "hud": hud.RULES, "formd": formd.RULES}
+SOURCES = {"tiger": tiger.RULES, "cpi": cpi.RULES, "bfs": bfs.RULES, "bds": bds.RULES, "hud": hud.RULES, "formd": formd.RULES,
+           "arwu": arwu.RULES}

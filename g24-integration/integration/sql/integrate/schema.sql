@@ -287,11 +287,16 @@ CREATE TABLE ranking (
     indicator_pub    NUMERIC(4, 1),
     indicator_pcp    NUMERIC(4, 1),
     name             TEXT NOT NULL,        -- MS2: name as published in that edition
+    rank_min         INT,                  -- MS2: rank band split, '401-500' -> 401, 500
+    rank_max         INT,                  --      a single rank '12' -> 12, 12
+    region_rank_min  INT,
+    region_rank_max  INT,
     PRIMARY KEY (code, year)
 );
 
--- MS2: cells of the scrambled ARWU file that cannot be repaired without
--- guessing. The value is NULL in ranking, the original text is kept here.
+-- MS2: cells of the scrambled ARWU file that were repaired from the reference
+-- (clean.arwu_change). The original non-empty text is kept here, ranking
+-- holds the reference value.
 CREATE TABLE rankingrawvalue (
     code      TEXT NOT NULL,
     year      SMALLINT NOT NULL,

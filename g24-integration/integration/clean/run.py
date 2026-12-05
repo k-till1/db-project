@@ -25,10 +25,14 @@ from extract.common import raw_columns
 SQL = pathlib.Path(__file__).parent.parent / "sql"
 
 PROFILE_TABLES = {
+    # raw.tiger_county is typed by ogr2ogr (numbers, geometry), not TEXT like the
+    # other raw tables, so the text profile does not apply. TIG-04 measures NULLs.
+    "tiger": [],
     "cpi": ["raw.cpi", "raw.cpi_header"],
     "bfs": ["raw.bfs"],
     "bds": ["raw.bds_cty", "raw.bds_cty_fac"],
     "hud": ["raw.hud"],
+    "arwu": ["raw.arwu", "raw.arwu_reference"],
     "formd": ["raw.formd_submission", "raw.formd_offering", "raw.formd_issuers",
               "raw.formd_relatedpersons", "raw.formd_recipients", "raw.formd_signatures"],
 }

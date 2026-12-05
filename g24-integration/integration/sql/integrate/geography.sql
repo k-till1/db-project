@@ -1,5 +1,5 @@
 -- Integrate geography: state, panelunit, county.
--- BFS, BDS, HUD are read from clean. TIGER, ACS, IPEDS still from raw until
+-- TIGER, BFS, BDS, HUD are read from clean. ACS, IPEDS still from raw until
 -- their clean step exists (teammates).
 -- County must contain every county code used by any source, otherwise the
 -- foreign keys added at the end would fail (or data would have to be dropped).
@@ -7,7 +7,7 @@
 -- All codes used anywhere, with the source that uses it.
 CREATE TEMP TABLE all_codes ON COMMIT DROP AS
 SELECT DISTINCT geoid FROM (
-    SELECT geoid FROM raw.tiger_county
+    SELECT geoid FROM clean.tiger_county
     UNION ALL SELECT geoid FROM clean.bfs
     UNION ALL SELECT geoid FROM clean.bds
     UNION ALL SELECT geoid FROM clean.hud
@@ -63,7 +63,7 @@ SELECT unit_id, max(unit_name) FROM (
     FROM all_codes c
     LEFT JOIN unit_map m USING (geoid)
     -- the name is taken from the code the unit is named after
-    LEFT JOIN raw.tiger_county t ON t.geoid = coalesce(m.unit_id, c.geoid)
+    LEFT JOIN clean.tiger_county t ON t.geoid = coalesce(m.unit_id, c.geoid)
     LEFT JOIN clean.bfs b ON b.geoid = coalesce(m.unit_id, c.geoid)
     LEFT JOIN (SELECT DISTINCT ON (state || county) state || county AS geoid, name
                FROM raw.acs ORDER BY state || county, file_id DESC) a
@@ -85,5 +85,5 @@ SELECT c.geoid,
        lib.to_num(t.intptlat, 'tiger.intptlat'), lib.to_num(t.intptlon, 'tiger.intptlon')
 FROM all_codes c
 LEFT JOIN unit_map m USING (geoid)
-LEFT JOIN raw.tiger_county t USING (geoid)
+LEFT JOIN clean.tiger_county t USING (geoid)
 LEFT JOIN clean.bfs b ON b.geoid = c.geoid;

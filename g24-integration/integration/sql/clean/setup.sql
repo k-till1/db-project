@@ -72,5 +72,4 @@ CREATE OR REPLACE VIEW clean.dict_state AS          -- IPEDS: 59 states and terr
 SELECT DISTINCT lpad(btrim(fips), 2, '0') AS state_fips, btrim(stabbr) AS state_abbr
 FROM raw.ipeds_hd;
 
-CREATE OR REPLACE VIEW clean.dict_county AS         -- TIGER 2026
-SELECT geoid, name, namelsad FROM raw.tiger_county;
+-- clean.dict_county (TIGER 2026) is built in clean/tiger.sql.

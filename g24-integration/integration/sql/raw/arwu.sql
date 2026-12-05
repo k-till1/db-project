@@ -7,3 +7,14 @@ CREATE TABLE raw.arwu (file_id INT NOT NULL, row_no INT NOT NULL,
     region_ranking TEXT, score TEXT, indicator_alumni TEXT, indicator_award TEXT,
     indicator_hici TEXT, indicator_n_s TEXT, indicator_pub TEXT, indicator_pcp TEXT,
     year TEXT);
+
+-- Reference for the teammate's ARWU cleaning: unscrambled editions from
+-- data.zip (data/csv/<year>.csv). row_no runs over all files in year order,
+-- the order the teammate's script concatenates them in. file_year comes
+-- from the file name, line_no is the line inside that file.
+DROP TABLE IF EXISTS raw.arwu_reference;
+CREATE TABLE raw.arwu_reference (file_id INT NOT NULL, row_no INT NOT NULL,
+    file_year TEXT NOT NULL, line_no TEXT NOT NULL,
+    name TEXT, code TEXT, logo TEXT, rank TEXT, region TEXT, region_code TEXT,
+    region_ranking TEXT, score TEXT, indicator_alumni TEXT, indicator_award TEXT,
+    indicator_hici TEXT, indicator_n_s TEXT, indicator_pub TEXT, indicator_pcp TEXT);
