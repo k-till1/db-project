@@ -4,22 +4,21 @@ import pandas as pd
 import psycopg
 from psycopg import sql
 
-# Code pages that Excel / Windows often use by mistake to read UTF-8 text.
-# CP437 produces 'Do├▒a Ana', Windows-1252 produces 'DoÃ±a Ana'.
+
 WRONG_ENCODINGS = ["cp437", "cp1252"]
 
 
 def fix_broken_letters(text):
     if not isinstance(text, str) or text.isascii():
-        return text                                    # plain ASCII cannot be broken
+        return text
     for encoding in WRONG_ENCODINGS:
         try:
             repaired = text.encode(encoding).decode("utf-8")
         except (UnicodeEncodeError, UnicodeDecodeError):
-            continue                                   # not broken in this way -> try the next one
+            continue
         if repaired != text:
             return repaired
-    return text                                        # e.g. a correct 'Doña Ana' stays as it is
+    return text
 
 
 def empty_to_none(value):
@@ -31,12 +30,9 @@ def empty_to_none(value):
 
 
 def read_excel(path):
-    # dtype=str: read every cell as text, so codes keep their leading zeros
-    # ('01003' must not become 1003). keep_default_na=False: only really empty
-    # cells are missing - a value like 'NA' is kept as text.
     df = pd.read_excel(path, dtype=str, keep_default_na=False, na_values=[""])
-    df.columns = [c.strip().lower() for c in df.columns]   # STATEFP -> statefp (easier to write in SQL)
-    return df.astype(object)                                # plain Python values, so None can be stored
+    df.columns = [c.strip().lower() for c in df.columns]
+    return df.astype(object)
 
 
 def clean(df):
@@ -47,7 +43,6 @@ def clean(df):
 
 
 def load_table(conn, table, df):
-    """Create `table` with one TEXT column per Excel column and bulk-load it with COPY."""
     schema, name = table.split(".")
     columns = [sql.Identifier(c) for c in df.columns]
     conn.execute(sql.SQL("CREATE SCHEMA IF NOT EXISTS {}").format(sql.Identifier(schema)))
@@ -86,7 +81,7 @@ def main():
     cleaned = clean(raw)
     report(raw, cleaned)
 
-    with psycopg.connect(args.dsn) as conn:            # one transaction: all or nothing
+    with psycopg.connect(args.dsn) as conn:
         load_table(conn, "raw.tl_county", raw)
         load_table(conn, "clean.tl_county", cleaned)
     print("\nloaded raw.tl_county and clean.tl_county")
