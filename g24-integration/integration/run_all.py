@@ -1,73 +1,73 @@
-"""Run the whole integration pipeline.
+"""Whole pipeline: extract -> clean -> integrate.
 
-Phase 1 (extract): raw files -> schema staging, all values as TEXT.
-    One transaction per source, so one source can be reloaded alone.
-Phase 2 (transform): staging -> integrated tables in schema public.
-    All SQL files run in ONE transaction: if any value cannot be
-    converted, everything is rolled back and the database stays as before.
+extract    files -> raw.*      all values as TEXT, file_id/row_no per row. One transaction per source.
+clean      raw.* -> clean.*    phase A, see clean/run.py. Stops if a rule count differs.
+integrate  clean.* -> public   phase B, one transaction. Copies only, no casts or checks.
+           Exception: ACS, IPEDS, ARWU, TIGER still read raw.* until their clean step exists.
 
 Examples (fish):
     python run_all.py --data-dir ../../data/raw --dsn "dbname=g24"
-    python run_all.py --data-dir ../../data/raw --dsn "dbname=g24" --extract none
+    python run_all.py --data-dir ../../data/raw --dsn "dbname=g24" --extract none --clean rules
     python run_all.py --data-dir ../../data/raw --dsn "dbname=g24" --extract formd --formd-quarters 2026q3
 """
 import argparse
+import importlib
 import pathlib
 import time
 
 import psycopg
 
-import extract_acs, extract_arwu, extract_bds, extract_bfs, extract_cpi
-import extract_formd, extract_hud, extract_ipeds, extract_tiger
+import clean.run
 
-HERE = pathlib.Path(__file__).parent
-SQL = HERE / "sql"
+SQL = pathlib.Path(__file__).parent / "sql"
 SOURCES = ["cpi", "bfs", "bds", "hud", "formd", "acs", "ipeds", "arwu", "tiger"]
 
-# Phase 2, in this order. Geography first, because County must hold every
-# code used by any source before the foreign keys are added at the end.
-TRANSFORM = ["01_functions.sql", "02_schema.sql",
-             "10_geography.sql", "11_cpi.sql", "12_bfs.sql", "13_bds.sql", "14_hud.sql",
-             "15_formd.sql", "16_acs.sql", "17_ipeds.sql", "18_arwu.sql",
-             "20_constraints_indexes.sql", "30_views.sql"]
+# Geography first: County must hold every code before the foreign keys are added.
+INTEGRATE = ["lib/convert.sql", "lib/arwu.sql", "integrate/schema.sql", "integrate/geography.sql",
+             "integrate/cpi.sql", "integrate/bfs.sql", "integrate/bds.sql", "integrate/hud.sql",
+             "integrate/formd.sql", "integrate/acs.sql", "integrate/ipeds.sql", "integrate/arwu.sql",
+             "integrate/constraints.sql", "integrate/views.sql"]
 
 
 def extract(conn, source, args):
-    """Recreate the staging tables of one source and load its files."""
-    conn.execute((SQL / "staging" / f"{source}.sql").read_text())
-    conn.execute("DELETE FROM staging.load_log WHERE source = %s", (source,))
+    conn.execute((SQL / "raw" / f"{source}.sql").read_text())
+    conn.execute("DELETE FROM raw.load_log WHERE source = %s", (source,))
+    module = importlib.import_module(f"extract.{source}")
     if source == "tiger":
-        extract_tiger.load(conn, args.data_dir, args.dsn)
+        module.load(conn, args.data_dir, args.dsn)
     elif source == "formd":
-        extract_formd.load(conn, args.data_dir, args.formd_quarters)
+        module.load(conn, args.data_dir, args.formd_quarters)
     else:
-        globals()[f"extract_{source}"].load(conn, args.data_dir)
+        module.load(conn, args.data_dir)
 
 
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--data-dir", type=pathlib.Path, required=True)
-    p.add_argument("--dsn", required=True, help='libpq connection string, e.g. "dbname=g24"')
-    p.add_argument("--extract", default="all",
-                   help="comma separated sources to (re)load into staging, 'all' or 'none'")
-    p.add_argument("--formd-quarters", type=lambda s: s.split(","),
-                   help="only these Form D archives, e.g. 2026q3 (for tests)")
+    p.add_argument("--dsn", required=True, help='e.g. "dbname=g24"')
+    p.add_argument("--extract", default="all", help="sources to (re)load, 'all' or 'none'")
+    p.add_argument("--formd-quarters", type=lambda s: s.split(","), help="e.g. 2026q3 (tests)")
+    p.add_argument("--clean", choices=["full", "rules", "skip"], default="full",
+                   help="full = profile + rules, rules = no profile, skip = reuse clean.* of the last run")
     args = p.parse_args()
     todo = SOURCES if args.extract == "all" else [] if args.extract == "none" else args.extract.split(",")
 
     with psycopg.connect(args.dsn) as conn:
-        conn.execute((SQL / "staging" / "base.sql").read_text())
+        conn.execute((SQL / "raw" / "base.sql").read_text())
         conn.commit()
         for source in todo:
             t = time.time()
             print(f"extract {source}")
             extract(conn, source, args)
-            conn.execute(f"ANALYZE")   # fresh statistics for the planner
+            conn.execute("ANALYZE")
             conn.commit()
-            print(f"  done in {time.time() - t:.0f} s")
+            print(f"  {time.time() - t:.0f} s")
 
-        print("transform (one transaction)")
-        for name in TRANSFORM:
+        if args.clean != "skip":
+            clean.run.run(conn, list(clean.run.rules.SOURCES), args.clean == "full")
+
+        print("integrate (one transaction)")
+        for name in INTEGRATE:
             t = time.time()
             conn.execute((SQL / name).read_text())
             print(f"  {name} {time.time() - t:.0f} s")
