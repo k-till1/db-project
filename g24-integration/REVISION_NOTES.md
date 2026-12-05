@@ -20,7 +20,7 @@ MapFeature and its subtypes are still missing.
 | Filing | additional columns total_offering_amount_indefinite, totalremaining_indefinite | "Indefinite" is a valid answer for both amounts. A number column cannot hold it, so the amount is NULL and the flag is true. |
 | Ranking | additional column name | The name of a university changes between editions ("The Johns Hopkins University" and "Johns Hopkins University"). RankedUniversity.name holds the name of the latest edition, Ranking.name the name as published in that edition. |
 | Ranking | indicator_N&S is called indicator_ns | A name with "&" needs double quotes in every query. The other indicator names are unchanged (PostgreSQL ignores letter case in unquoted names). |
-| All tables | data types | MS1 gave no data types. They are defined in `sql/02_schema.sql`, for example CHAR(5) for geoid so leading zeros stay, NUMERIC for amounts and ratios, DATE for dates. |
+| All tables | data types | MS1 gave no data types. They are defined in `sql/integrate/schema.sql`, for example CHAR(5) for geoid so leading zeros stay, NUMERIC for amounts and ratios, DATE for dates. |
 
 The normalization decisions of MS1 are kept unchanged: the list columns in
 Filing and SalesRecipient stay as delivered (1NF), and ZipCountyShare.city and
