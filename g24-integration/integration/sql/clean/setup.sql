@@ -68,8 +68,6 @@ CREATE TABLE IF NOT EXISTS clean.profile_value (  -- most and least frequent val
 
 -- Dictionaries (slide 3-72). A source is never its own dictionary.
 -- HUD ZIP dictionaries are in clean/hud.sql (built from clean.hud).
-CREATE OR REPLACE VIEW clean.dict_state AS          -- IPEDS: 59 states and territories
-SELECT DISTINCT lpad(btrim(fips), 2, '0') AS state_fips, btrim(stabbr) AS state_abbr
-FROM raw.ipeds_hd;
+-- clean.dict_state (IPEDS: 59 states and territories) is built in clean/ipeds.sql.
 
 -- clean.dict_county (TIGER 2026) is built in clean/tiger.sql.

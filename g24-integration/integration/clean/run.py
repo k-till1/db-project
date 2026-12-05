@@ -32,6 +32,9 @@ PROFILE_TABLES = {
     "bfs": ["raw.bfs"],
     "bds": ["raw.bds_cty", "raw.bds_cty_fac"],
     "hud": ["raw.hud"],
+    "osm": [],                    # typed by ogr2ogr, like TIGER
+    "acs": ["raw.acs"],
+    "ipeds": ["raw.ipeds_hd"],
     "arwu": ["raw.arwu", "raw.arwu_reference"],
     "formd": ["raw.formd_submission", "raw.formd_offering", "raw.formd_issuers",
               "raw.formd_relatedpersons", "raw.formd_recipients", "raw.formd_signatures"],
@@ -185,7 +188,8 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--dsn", required=True)
     p.add_argument("--no-profile", action="store_true")
-    p.add_argument("--only", type=lambda s: s.lower().split(","), default=list(rules.SOURCES))
+    p.add_argument("--only", type=lambda s: s.lower().split(","), default=rules.DEFAULT,
+                   help=f"default: all but {sorted(rules.OPTIONAL)}")
     p.add_argument("--catalogue", help="only write the catalogue from the last run")
     args = p.parse_args()
     with psycopg.connect(args.dsn) as conn:

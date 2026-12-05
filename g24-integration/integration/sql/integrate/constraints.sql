@@ -41,6 +41,14 @@ ALTER TABLE relatedperson ADD FOREIGN KEY (accession_number) REFERENCES filing O
 ALTER TABLE salesrecipient ADD FOREIGN KEY (accession_number) REFERENCES filing ON DELETE CASCADE;
 ALTER TABLE signature ADD FOREIGN KEY (accession_number) REFERENCES filing ON DELETE CASCADE;
 
+-- ------------------------------------------------------------------ OSM
+ALTER TABLE mapfeature ADD FOREIGN KEY (geoid) REFERENCES county;
+ALTER TABLE point ADD FOREIGN KEY (osm_type, osm_id) REFERENCES mapfeature ON DELETE CASCADE;
+ALTER TABLE line ADD FOREIGN KEY (osm_type, osm_id) REFERENCES mapfeature ON DELETE CASCADE;
+ALTER TABLE area ADD FOREIGN KEY (osm_type, osm_id) REFERENCES mapfeature ON DELETE CASCADE;
+ALTER TABLE multilinestrings ADD FOREIGN KEY (osm_type, osm_id) REFERENCES mapfeature ON DELETE CASCADE;
+ALTER TABLE other_relations ADD FOREIGN KEY (osm_type, osm_id) REFERENCES mapfeature ON DELETE CASCADE;
+
 -- --------------------------------------------------------------- indexes
 -- PostgreSQL creates a B+ tree index for every primary key automatically.
 -- Extra B+ tree indexes on foreign key columns that are not the first
@@ -61,3 +69,4 @@ CREATE INDEX ON issuer (zip);
 CREATE INDEX ON county USING gist (shape);
 
 ANALYZE;
+CREATE INDEX ON mapfeature (geoid);                 -- county -> its map features

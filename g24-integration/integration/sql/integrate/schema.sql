@@ -10,7 +10,8 @@ DROP TABLE IF EXISTS
     businessapplications, firmageclass, businessdynamics, businessdynamicsflag,
     demographics, demographicsflag, cpiseries, cpivalue,
     institution, region, rankeduniversity, ranking, rankingrawvalue,
-    company, offering, filing, issuer, relatedperson, salesrecipient, signature
+    company, offering, filing, issuer, relatedperson, salesrecipient, signature,
+    mapfeature, point, line, area, multilinestrings, other_relations
     CASCADE;
 
 -- ===================================================================== Geography
@@ -445,4 +446,58 @@ CREATE TABLE signature (
     signaturetitle    TEXT,
     signaturedate     DATE,
     PRIMARY KEY (accession_number, signature_seq_key)
+);
+
+-- ====================================================================== OSM
+-- MS1: MapFeature with the subtypes Point, Line, Area, MultiLinestrings,
+-- Other_Relations (the five layers of the OSM file). Filled only when the
+-- optional OSM clean step has run (integrate/osm.sql), empty otherwise.
+-- osm_type: OSM element type ('node', 'way', 'relation'); with osm_id it is
+-- unique (OSM numbers each element type separately). An area made from a
+-- closed way has osm_type 'way' and osm_id = osm_way_id.
+-- latitude/longitude: a point's own position, else the centroid of the
+-- geometry. geoid: the TIGER county containing that position (situated_in),
+-- NULL outside every county (sea, neighbouring countries).
+-- MS2: other_tags as JSONB (MS1: hstore text). Import with osm2pgsql: all
+-- tags of every tagged node, way and relation are kept (nothing filtered).
+CREATE TABLE mapfeature (
+    osm_type   TEXT NOT NULL CHECK (osm_type IN ('node', 'way', 'relation')),
+    osm_id     BIGINT NOT NULL,
+    geoid      CHAR(5),
+    name       TEXT,
+    other_tags JSONB,
+    latitude   NUMERIC(9, 7),
+    longitude  NUMERIC(10, 7),
+    PRIMARY KEY (osm_type, osm_id)
+);
+
+CREATE TABLE point (
+    osm_type TEXT NOT NULL, osm_id BIGINT NOT NULL,
+    barrier TEXT, highway TEXT, ref TEXT, address TEXT, is_in TEXT, place TEXT, man_made TEXT,
+    PRIMARY KEY (osm_type, osm_id)
+);
+
+CREATE TABLE line (
+    osm_type TEXT NOT NULL, osm_id BIGINT NOT NULL,
+    highway TEXT, waterway TEXT, aerialway TEXT, barrier TEXT, man_made TEXT, z_order INT,
+    PRIMARY KEY (osm_type, osm_id)
+);
+
+CREATE TABLE area (
+    osm_type TEXT NOT NULL, osm_id BIGINT NOT NULL,
+    osm_way_id BIGINT, type TEXT, aeroway TEXT, amenity TEXT, admin_level TEXT, barrier TEXT,
+    boundary TEXT, building TEXT, craft TEXT, geological TEXT, historic TEXT, land_area TEXT,
+    landuse TEXT, leisure TEXT, man_made TEXT, military TEXT, "natural" TEXT, office TEXT,
+    place TEXT, shop TEXT, sport TEXT, tourism TEXT,
+    PRIMARY KEY (osm_type, osm_id)
+);
+
+CREATE TABLE multilinestrings (
+    osm_type TEXT NOT NULL, osm_id BIGINT NOT NULL, type TEXT,
+    PRIMARY KEY (osm_type, osm_id)
+);
+
+CREATE TABLE other_relations (
+    osm_type TEXT NOT NULL, osm_id BIGINT NOT NULL, type TEXT,
+    PRIMARY KEY (osm_type, osm_id)
 );

@@ -30,6 +30,7 @@ SELECT (SELECT file_id FROM raw.load_log WHERE source = 'tiger' AND file_name LI
        lib.fix_encoding(lib.empty_to_null(intptlon)) AS intptlon
 FROM raw.tiger_county;
 CREATE INDEX ON clean.tiger_county (geoid);
+CREATE INDEX ON clean.tiger_county USING gist (shape);   -- point in county (IPEDS, OSM)
 
 -- County dictionary for the other sources (BFS, BDS, HUD). TIGER runs first.
 CREATE VIEW clean.dict_county AS

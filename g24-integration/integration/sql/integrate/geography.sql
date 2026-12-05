@@ -1,6 +1,5 @@
 -- Integrate geography: state, panelunit, county.
--- TIGER, BFS, BDS, HUD are read from clean. ACS, IPEDS still from raw until
--- their clean step exists (teammates).
+-- All sources are read from clean.
 -- County must contain every county code used by any source, otherwise the
 -- foreign keys added at the end would fail (or data would have to be dropped).
 
@@ -11,9 +10,8 @@ SELECT DISTINCT geoid FROM (
     UNION ALL SELECT geoid FROM clean.bfs
     UNION ALL SELECT geoid FROM clean.bds
     UNION ALL SELECT geoid FROM clean.hud
-    UNION ALL SELECT state || county FROM raw.acs
-    UNION ALL SELECT lib.to_geoid(countycd, 'ipeds.countycd') FROM raw.ipeds_hd
-              WHERE countycd <> '-2'                     -- -2 = not applicable
+    UNION ALL SELECT geoid FROM clean.acs
+    UNION ALL SELECT countycd FROM clean.ipeds WHERE countycd IS NOT NULL
 ) c;
 
 -- ------------------------------------------------------------------ state
@@ -24,7 +22,7 @@ SELECT s.state_fips, a.state_abbr
 FROM (SELECT DISTINCT left(geoid, 2) AS state_fips FROM all_codes WHERE geoid <> '99999') s
 LEFT JOIN (SELECT DISTINCT left(geoid, 2) AS state_fips, state AS state_abbr FROM clean.bfs
            UNION
-           SELECT DISTINCT lpad(fips, 2, '0'), stabbr FROM raw.ipeds_hd) a
+           SELECT DISTINCT lpad(fips::TEXT, 2, '0'), stabbr FROM clean.ipeds) a
        USING (state_fips);
 
 -- -------------------------------------------------------------- panelunit
@@ -65,8 +63,8 @@ SELECT unit_id, max(unit_name) FROM (
     -- the name is taken from the code the unit is named after
     LEFT JOIN clean.tiger_county t ON t.geoid = coalesce(m.unit_id, c.geoid)
     LEFT JOIN clean.bfs b ON b.geoid = coalesce(m.unit_id, c.geoid)
-    LEFT JOIN (SELECT DISTINCT ON (state || county) state || county AS geoid, name
-               FROM raw.acs ORDER BY state || county, file_id DESC) a
+    LEFT JOIN (SELECT DISTINCT ON (geoid) geoid, name
+               FROM clean.acs ORDER BY geoid, release_year DESC) a
            ON a.geoid = coalesce(m.unit_id, c.geoid)
 ) u
 GROUP BY unit_id;
