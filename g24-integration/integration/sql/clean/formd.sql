@@ -1,7 +1,7 @@
 -- Clean SEC Form D: raw.formd_* -> clean.formd_filing, formd_issuer, formd_relatedperson,
--- formd_recipient, formd_signature (columns named as in the integrated tables),
+-- formd_recipient, formd_signature,
 -- plus clean.formd_city_check for the city rules.
--- Format repairs (slide 3-69, 3-71): two date formats (FD-01), YES/NO and true/false
+-- Format repairs (standardization): two date formats (FD-01), YES/NO and true/false
 -- (FD-03), 'Indefinite' -> NULL + flag (FD-05), trim (FD-06), ZIP+4 -> ZIP5 (FD-07).
 -- SUBMISSION and OFFERING are 1:1 (rule FD-32), so the join loses no row.
 
@@ -10,7 +10,7 @@ CREATE TABLE clean.formd_filing AS
 SELECT s.file_id, s.row_no, o.file_id AS offering_file_id, o.row_no AS offering_row_no,
        s.accessionnumber AS accession_number,
        lib.to_text(s.file_num) AS file_num,
-       CASE WHEN s.filing_date LIKE '% %'
+       CASE WHEN s.filing_date LIKE '% %'  -- contains a space = date with time
             THEN lib.to_date(split_part(s.filing_date, ' ', 1), 'YYYY-MM-DD', 'formd.filing_date')
             ELSE lib.to_date(s.filing_date, 'DD-MON-YYYY', 'formd.filing_date') END AS filing_date,
        s.submissiontype AS submission_type,
@@ -61,7 +61,7 @@ SELECT s.file_id, s.row_no, o.file_id AS offering_file_id, o.row_no AS offering_
        lib.to_bool(o.grossproceedsused_isestimate, 'formd.grossproceedsused_isestimate') AS grossproceedsused_isestimate,
        lib.to_text(o.grossproceedsused_clarofresp) AS grossproceedsused_clarofresp,
        lib.to_bool(o.authorizedrepresentative, 'formd.authorizedrepresentative') AS authorizedrepresentative,
-       CASE WHEN s.filing_date LIKE '% %'
+       CASE WHEN s.filing_date LIKE '% %'  -- contains a space = date with time
             THEN lib.to_time(split_part(s.filing_date, ' ', 2), 'formd.filing_date') END AS filing_time,
        coalesce(lower(btrim(o.totalofferingamount)) = 'indefinite', FALSE) AS total_offering_amount_indefinite,
        coalesce(lower(btrim(o.totalremaining)) = 'indefinite', FALSE) AS totalremaining_indefinite
@@ -71,7 +71,7 @@ CREATE INDEX ON clean.formd_filing (accession_number);
 
 -- zip5: first 5 digits of 12345, 12345-6789, 123456789, 12345 6789 (decision 4), US issuers only.
 -- zip:  zip5 if HUD knows it (dictionary look-up, FD-09), else NULL. Raw value stays in zipcode.
--- us, city_std, street_std: only for the rules, not integrated (decision 7).
+-- us, city_std, street_std: only for the rules, not integrated.
 DROP TABLE IF EXISTS clean.formd_issuer CASCADE;
 CREATE TABLE clean.formd_issuer AS
 WITH i AS (
@@ -107,7 +107,7 @@ SELECT i.file_id, i.row_no,
        lib.std_city(i.city) AS city_std,
        lib.std_name(i.street1) AS street_std
 FROM i
-CROSS JOIN LATERAL (SELECT CASE WHEN i.us AND btrim(i.zipcode) ~ '^[0-9]{5}([- ]?[0-9]{4})?$'
+CROSS JOIN LATERAL (SELECT CASE WHEN i.us AND btrim(i.zipcode) ~ '^[0-9]{5}([- ]?[0-9]{4})?$'  -- 5-digit ZIP, optional ZIP+4
                                 THEN left(btrim(i.zipcode), 5) END AS zip5) z;
 CREATE INDEX ON clean.formd_issuer (zip5);
 CREATE INDEX ON clean.formd_issuer (accession_number);

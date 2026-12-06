@@ -1,4 +1,4 @@
--- Clean phase (phase A, slide 3-64 step 1): shared tables and dictionaries.
+-- Cleaning: shared tables and dictionaries.
 -- Created once and kept. clean/run.py replaces the rows of the sources it runs.
 
 CREATE SCHEMA IF NOT EXISTS clean;
@@ -9,9 +9,8 @@ CREATE TABLE IF NOT EXISTS clean.rule (
     source      TEXT NOT NULL,
     stage       TEXT NOT NULL CHECK (stage IN ('raw', 'clean')),  -- table the check reads
     attribute   TEXT NOT NULL,
-    slide       TEXT NOT NULL,
-    problem     TEXT NOT NULL,            -- problem type, slide 3-93
-    criterion   TEXT NOT NULL,            -- quality criterion, slides 3-88 to 3-92
+    problem     TEXT NOT NULL,            -- problem type
+    criterion   TEXT NOT NULL,            -- quality criterion
     action      TEXT NOT NULL CHECK (action IN ('standardize', 'flag', 'reconcile', 'none')),
     applied_in  TEXT,                     -- file that applies a standardization
     description TEXT NOT NULL,
@@ -29,7 +28,7 @@ CREATE TABLE IF NOT EXISTS clean.finding (
     value   TEXT
 );
 
--- History of all runs (slide 3-68: apply, verify, backtrack).
+-- History of all runs (apply, verify, backtrack).
 CREATE TABLE IF NOT EXISTS clean.rule_run (
     run_id      INT NOT NULL,
     rule_id     TEXT NOT NULL,
@@ -41,14 +40,14 @@ CREATE TABLE IF NOT EXISTS clean.rule_run (
     PRIMARY KEY (run_id, rule_id)
 );
 
--- Data analysis per attribute of the raw tables (slides 3-93 to 3-98).
+-- Data analysis (profiling) per attribute of the raw tables.
 CREATE TABLE IF NOT EXISTS clean.profile (
     source     TEXT NOT NULL,
     table_name TEXT NOT NULL,
     attribute  TEXT NOT NULL,
     n_rows     BIGINT NOT NULL,
-    n_blank    BIGINT NOT NULL,           -- column completeness (3-89)
-    n_distinct BIGINT NOT NULL,           -- domain (3-94)
+    n_blank    BIGINT NOT NULL,           -- column completeness
+    n_distinct BIGINT NOT NULL,           -- domain
     min_text   TEXT,
     max_text   TEXT,
     n_numeric  BIGINT NOT NULL,
@@ -56,7 +55,7 @@ CREATE TABLE IF NOT EXISTS clean.profile (
     max_num    NUMERIC,
     PRIMARY KEY (table_name, attribute)
 );
-CREATE TABLE IF NOT EXISTS clean.profile_value (  -- most and least frequent values (3-94, 3-98)
+CREATE TABLE IF NOT EXISTS clean.profile_value (  -- most and least frequent values
     table_name TEXT NOT NULL,
     attribute  TEXT NOT NULL,
     kind       TEXT NOT NULL CHECK (kind IN ('most', 'least')),
@@ -66,7 +65,7 @@ CREATE TABLE IF NOT EXISTS clean.profile_value (  -- most and least frequent val
     PRIMARY KEY (table_name, attribute, kind, rank)
 );
 
--- Dictionaries (slide 3-72). A source is never its own dictionary.
+-- Dictionaries (look-up). A source is never its own dictionary.
 -- HUD ZIP dictionaries are in clean/hud.sql (built from clean.hud).
 -- clean.dict_state (IPEDS: 59 states and territories) is built in clean/ipeds.sql.
 

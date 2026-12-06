@@ -1,12 +1,10 @@
--- Clean ARWU: raw.arwu (scrambled), raw.arwu_reference -> clean.arwu_cell,
--- clean.arwu_change, clean.arwu.
--- Same steps as the teammate's cleaning/arwu/clean_data.py:
+-- Clean ARWU: raw.arwu (scrambled), raw.arwu_reference -> clean.arwu_cell, clean.arwu_change, clean.arwu.
 --   1. repeated header lines removed                    (extract, rule ARW-01)
 --   2. scrambled line i is aligned with reference line i (editions 2004..2024
 --      in year order). Checks: same number of rows (ARW-02), same university
 --      code on every line (ARW-03), at least 11 of 15 cells equal (ARW-04).
 --   3. every cell that differs from the reference takes the reference value,
---      logged as 'missing' (was empty) or 'different' (ARW-05, ARW-06)
+--      logged as 'missing' or 'different' (ARW-05, ARW-06)
 --   4. rank and region_ranking split into min and max (ARW-07)
 --   5. empty cells -> NULL (ARW-09)
 -- raw.* is not changed. The original value of every repaired cell stays in
@@ -32,7 +30,7 @@ CROSS JOIN LATERAL (VALUES
     ('indicator_pcp', d.indicator_pcp, r.indicator_pcp), ('year', d.year, r.file_year)
 ) v(attribute, raw_value, ref_value);
 
--- Step 3: change log (the teammate's cleaning_log.csv).
+-- Step 3: change log.
 CREATE TABLE clean.arwu_change AS
 SELECT file_id, row_no, n AS line, ref_code AS code, ref_year AS year, attribute,
        raw_value AS old_value, ref_value AS new_value,
@@ -41,7 +39,7 @@ FROM clean.arwu_cell
 WHERE raw_value IS DISTINCT FROM ref_value;
 
 -- Steps 3 to 5: the reference values, rank bands split, empty -> NULL.
--- Numbers are typed with the strict casts (an unexpected value stops the load).
+-- Numbers are typed with the strict casts.
 CREATE TABLE clean.arwu AS
 SELECT d.file_id, d.row_no,
        lib.empty_to_null(r.name) AS name, lib.empty_to_null(r.code) AS code,

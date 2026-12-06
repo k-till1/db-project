@@ -15,7 +15,7 @@ TABLES = {"FORMDSUBMISSION": "raw.formd_submission", "OFFERING": "raw.formd_offe
 
 
 def load(conn, data_dir, only=None):
-    archives = sorted(data_dir.glob("formd*/*_d*.zip"))
+    archives = sorted(data_dir.glob("formd*/*_d*.zip"))  # formd*/<quarter>_d*.zip
     if only:                                  # e.g. ["2026q3"] for a test run
         archives = [a for a in archives if a.name.split("_")[0] in only]
     if not archives:

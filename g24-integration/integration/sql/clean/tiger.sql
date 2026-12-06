@@ -1,5 +1,4 @@
 -- Clean TIGER/Line 2026 counties: raw.tiger_county -> clean.tiger_county.
--- Same steps as the teammate's clean_tiger.py, for every text column:
 --   1. empty or whitespace-only cell -> NULL       (rule TIG-01)
 --   2. broken letters repaired (CP437, CP1252)     (rule TIG-02)
 -- No row is dropped (TIG-03). Shape and areas stay as delivered.
@@ -9,7 +8,7 @@
 DROP VIEW IF EXISTS clean.dict_county;
 DROP TABLE IF EXISTS clean.tiger_county CASCADE;
 CREATE TABLE clean.tiger_county AS
-SELECT (SELECT file_id FROM raw.load_log WHERE source = 'tiger' AND file_name LIKE '%.dbf') AS file_id,
+SELECT (SELECT file_id FROM raw.load_log WHERE source = 'tiger' AND file_name LIKE '%.dbf') AS file_id,  -- the .dbf file of the shapefile
        row_no, shape,
        lib.fix_encoding(lib.empty_to_null(statefp))  AS statefp,
        lib.fix_encoding(lib.empty_to_null(countyfp)) AS countyfp,

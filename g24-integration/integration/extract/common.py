@@ -42,7 +42,7 @@ def finish_file(conn, file_id: int, rows: int) -> None:
 
 def norm_header(h) -> str:
     """'County Code' -> 'county_code', 'indicator_N&S' -> 'indicator_n_s'."""
-    return re.sub(r"[^a-z0-9]+", "_", str(h).strip().lower()).strip("_")
+    return re.sub(r"[^a-z0-9]+", "_", str(h).strip().lower()).strip("_")  # non-alphanumeric runs -> '_'
 
 
 def raw_columns(conn, table: str) -> list:

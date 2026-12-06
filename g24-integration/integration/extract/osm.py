@@ -26,7 +26,7 @@ TABLES = ["osm_node", "osm_way", "osm_relation"]
 
 
 def load(conn, data_dir, dsn, bbox=None, cache_mb=4000, processes=8):
-    files = sorted(data_dir.glob("*.osm.pbf")) + sorted(data_dir.glob("*.osm"))
+    files = sorted(data_dir.glob("*.osm.pbf")) + sorted(data_dir.glob("*.osm"))  # .osm.pbf or .osm files
     if len(files) != 1:
         raise SourceFormatError(f"expected exactly one *.osm.pbf (or *.osm) file, found {len(files)}")
     path = files[0]

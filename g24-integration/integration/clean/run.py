@@ -1,12 +1,12 @@
-"""Clean phase (phase A, slide 3-64 step 1): raw.* -> clean.*
+"""Clean phase (phase A, step 1 "clean individual sources"): raw.* -> clean.*
 
 Per source, in this order:
   1. rules with stage 'raw'    format checks on the raw text
   2. sql/clean/<source>.sql    build the clean tables (typed, standardized, with file_id/row_no)
   3. rules with stage 'clean'  consistency and dictionary checks on the clean tables
   4. after_sql                 standardize rules: rows still non-standard (rows_after)
-Every rule: apply, verify against `expected`, backtrack on difference (slide 3-68).
-raw.* is never changed (slide 3-100).
+Every rule: apply, verify against `expected`, backtrack on difference.
+raw.* is never changed (never throw away data).
 
 Usage (fish, from integration/):
     python -m clean.run --dsn "dbname=g24"
@@ -39,7 +39,7 @@ PROFILE_TABLES = {
     "formd": ["raw.formd_submission", "raw.formd_offering", "raw.formd_issuers",
               "raw.formd_relatedpersons", "raw.formd_recipients", "raw.formd_signatures"],
 }
-NUMBER = r"'^-?[0-9]+(\.[0-9]+)?$'"
+NUMBER = r"'^-?[0-9]+(\.[0-9]+)?$'"  # number, optional minus and decimals
 TOP = 5
 
 
@@ -59,7 +59,7 @@ def setup(conn):
 
 
 def profile(conn, source):
-    """Domain, completeness (3-89, 3-94), most and least frequent values (3-98)."""
+    """Domain, completeness, most and least frequent values."""
     for table in PROFILE_TABLES[source]:
         t = time.time()
         conn.execute("DELETE FROM clean.profile WHERE table_name = %s", (table,))
@@ -88,10 +88,10 @@ def register(conn, source_rules):
     """Replace the rules (and by cascade the findings) of one source."""
     conn.execute("DELETE FROM clean.rule WHERE source = %s", (source_rules[0].source,))
     for r in source_rules:
-        conn.execute("""INSERT INTO clean.rule (rule_id, source, stage, attribute, slide, problem, criterion,
+        conn.execute("""INSERT INTO clean.rule (rule_id, source, stage, attribute, problem, criterion,
                                                 action, applied_in, description, check_sql, after_sql, expected)
-                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
-                     (r.rule_id, r.source, r.stage, r.attribute, r.slide, r.problem, r.criterion,
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                     (r.rule_id, r.source, r.stage, r.attribute, r.problem, r.criterion,
                       r.action, r.applied_in, r.description, r.sql, r.after_sql, r.expected))
 
 
@@ -156,7 +156,7 @@ def run(conn, sources, do_profile=True):
 def write_catalogue(conn, path):
     """Rule catalogue (markdown) from clean.rule and the last clean.rule_run."""
     rows = conn.execute("""
-        SELECT r.rule_id, r.source, r.stage, r.attribute, r.slide, r.problem, r.criterion, r.action,
+        SELECT r.rule_id, r.source, r.stage, r.attribute, r.problem, r.criterion, r.action,
                r.applied_in, r.description, r.check_sql, rr.rows_before, rr.rows_after, rr.status
         FROM clean.rule r
         LEFT JOIN clean.rule_run rr ON rr.rule_id = r.rule_id
@@ -170,7 +170,7 @@ def write_catalogue(conn, path):
            "Rows after: standardize rules only, rows still non-standard in `clean`.", "",
            "| Rule | Stage | Attribute | Problem | Criterion | Action | Rows | Rows after | Description |",
            "|---|---|---|---|---|---|---|---|---|"]
-    for (rid, _src, stage, attr, _slide, prob, crit, action, applied, desc, _sql,
+    for (rid, _src, stage, attr, prob, crit, action, applied, desc, _sql,
          before, aft, status) in rows:
         act = action + (f" ({applied})" if applied else "")
         cnt = "" if before is None else f"{before:,}" + (" !!" if status == "reverted" else "")
@@ -179,7 +179,7 @@ def write_catalogue(conn, path):
                    f"{desc.replace('|', '/')} |")
     out += ["", "## Check queries", ""]
     for row in rows:
-        out += [f"### {row[0]}", "", "```sql", row[10].strip(), "```", ""]
+        out += [f"### {row[0]}", "", "```sql", row[9].strip(), "```", ""]
     pathlib.Path(path).write_text("\n".join(out))
     print(f"catalogue written to {path}")
 

@@ -1,8 +1,6 @@
--- Foreign keys and indexes, added after all data is loaded (handout tip:
--- one check over the full table is much faster than a check per inserted row).
+-- Foreign keys and indexes, added after all data is loaded.
 -- If a foreign key fails here, a source uses a code the referenced table
 -- does not have, and the whole transform is rolled back.
---
 -- Weak entities (rows that only exist as part of another row) use
 -- ON DELETE CASCADE: deleting a filing deletes its issuers, persons, ...
 

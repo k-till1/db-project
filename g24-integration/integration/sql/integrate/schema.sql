@@ -30,7 +30,7 @@ CREATE TABLE panelunit (
 -- Holds EVERY county code used by any source, also retired codes that are
 -- not in TIGER 2026. TIGER columns are NULL for those.
 CREATE TABLE county (
-    geoid      CHAR(5) PRIMARY KEY CHECK (geoid ~ '^[0-9]{5}$'),
+    geoid      CHAR(5) PRIMARY KEY CHECK (geoid ~ '^[0-9]{5}$'),  -- exactly 5 digits
     state_fips CHAR(2),                     -- NULL only for HUD placeholder 99999
     unit_id    VARCHAR(5) NOT NULL,
     name       TEXT,                        -- TIGER NAMELSAD, e.g. 'Autauga County'
@@ -53,7 +53,7 @@ CREATE TABLE county (
 );
 
 CREATE TABLE zipcode (
-    zip   CHAR(5) PRIMARY KEY CHECK (zip ~ '^[0-9]{5}$'),
+    zip   CHAR(5) PRIMARY KEY CHECK (zip ~ '^[0-9]{5}$'),  -- exactly 5 digits
     state CHAR(2)                            -- HUD gives the state only from 2021 on
 );
 

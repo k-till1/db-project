@@ -27,7 +27,7 @@ def load(conn, data_dir):
 
 
 def load_scrambled(conn, data_dir):
-    files = sorted(data_dir.glob("group24-academic_ranking*"))
+    files = sorted(data_dir.glob("group24-academic_ranking*"))  # name starts with group24-academic_ranking
     if len(files) != 1:
         raise SourceFormatError(f"expected exactly one group24-academic_ranking* file, found {len(files)}")
     path = files[0]
@@ -48,7 +48,7 @@ def load_scrambled(conn, data_dir):
 
 
 def load_reference(conn, data_dir):
-    files = sorted(data_dir.glob("arwu_reference/data.zip"))
+    files = sorted(data_dir.glob("arwu_reference/data.zip"))  # exactly this path
     if len(files) != 1:
         raise SourceFormatError(f"expected arwu_reference/data.zip in {data_dir} (reference of the "
                                 f"teammate's ARWU cleaning), found {len(files)}")

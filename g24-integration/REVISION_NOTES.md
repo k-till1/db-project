@@ -20,7 +20,7 @@ delivered database because the US extract is not loaded (section 5).
 | Filing | additional column filing_time | Up to 2020 Q2 the SEC gives the filing date with the time of filing ("2008-09-17 10:14:28"), afterwards only the date ("01-APR-2021"). filing_date keeps the MS1 meaning, the time is kept separately. |
 | Filing | additional columns total_offering_amount_indefinite, totalremaining_indefinite | "Indefinite" is a valid answer for both amounts. A number column cannot hold it, so the amount is NULL and the flag is true. |
 | Ranking | additional column name | The name of a university changes between editions ("The Johns Hopkins University" and "Johns Hopkins University"). RankedUniversity.name holds the name of the latest edition, Ranking.name the name as published in that edition. |
-| Ranking | additional columns rank_min, rank_max, region_rank_min, region_rank_max | rank and region_ranking are numbers or bands ("401-500"). The text stays as published, the bounds are split into numbers so ranks can be compared and sorted (attribute splitting, lecture slide 3-68). |
+| Ranking | additional columns rank_min, rank_max, region_rank_min, region_rank_max | rank and region_ranking are numbers or bands ("401-500"). The text stays as published, the bounds are split into numbers so ranks can be compared and sorted (attribute splitting). |
 | Ranking | indicator_N&S is called indicator_ns | A name with "&" needs double quotes in every query. The other indicator names are unchanged (PostgreSQL ignores letter case in unquoted names). |
 | MapFeature and subtypes | key (osm_type, osm_id), additional column osm_type | OSM numbers nodes, ways and relations separately, so the same osm_id can be a node and a way. Closed ways that form an area keep their way id in Area.osm_way_id. |
 | All tables | data types | MS1 gave no data types. They are defined in `sql/integrate/schema.sql`, for example CHAR(5) for geoid so leading zeros stay, NUMERIC for amounts and ratios, DATE for dates. |
@@ -77,15 +77,19 @@ Demographics.name stay where they are (2NF). BusinessApplications stays wide.
    Cleaning reads raw and writes `clean.*`. The MS1 tables in `public` are
    filled only from `clean.*`. raw is never changed, so every repair can be
    traced back to the delivered value.
-2. **Cleaning rules.** 124 rules for all ten sources (`CLEANING_RULES.md`).
+2. **Cleaning rules.** 126 rules for all ten sources (`CLEANING_RULES.md`).
    Each rule is a query with the lecture concept, the quality criterion and
    an expected count. A different count stops the run before anything is
    integrated. The rows found are stored in `clean.finding`.
 3. **Teammates' cleaning scripts moved into the pipeline.** TIGER (broken
    letters, CP437/CP1252), ARWU (reference repair, section 2.7), ACS (Census
    special values -666666666 etc. become NULL and are kept in
-   DemographicsFlag), OSM (control characters, broken and lost letters).
-   The SQL gives the same results as the scripts.
+   DemographicsFlag; a lost letter in 2 county names, "Do?a Ana", is
+   repaired from the other years), OSM (control characters, broken and lost letters).
+   The SQL gives the same results as the scripts, with one deliberate
+   difference: the current ACS script cleans only the 6 estimates, we also
+   clean the 6 margins of error (43,421 special codes that would otherwise
+   be stored as numbers such as -555555555).
 4. **OpenStreetMap.** The import uses osm2pgsql (style `extract/osm.lua`),
    which keeps every tagged object with all its tags and relation members.
    Import, cleaning and the MapFeature tables are implemented and tested on a

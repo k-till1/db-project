@@ -10,7 +10,7 @@ from extract.common import SourceFormatError, cell_text, check_header, copy_rows
 
 
 def load(conn, data_dir):
-    files = sorted(data_dir.glob("SeriesReport-*.xlsx"))
+    files = sorted(data_dir.glob("SeriesReport-*.xlsx"))  # BLS export, any timestamp
     if len(files) != 1:
         raise SourceFormatError(f"expected exactly one SeriesReport-*.xlsx, found {len(files)}")
     path = files[0]

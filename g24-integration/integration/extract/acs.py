@@ -9,7 +9,7 @@ from extract.common import SourceFormatError, check_header, copy_rows, finish_fi
 
 
 def load(conn, data_dir):
-    files = sorted(data_dir.glob("acs/acs5_[0-9][0-9][0-9][0-9].json"))
+    files = sorted(data_dir.glob("acs/acs5_[0-9][0-9][0-9][0-9].json"))  # acs/acs5_<4-digit year>.json
     if not files:
         raise SourceFormatError(f"no acs5_YYYY.json in {data_dir / 'acs'}")
     for path in files:

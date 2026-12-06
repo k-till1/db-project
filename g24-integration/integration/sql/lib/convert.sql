@@ -27,7 +27,7 @@ END $$;
 CREATE OR REPLACE FUNCTION lib.to_int(v TEXT, origin TEXT) RETURNS BIGINT
 LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
     SELECT CASE WHEN lib.blank(v) THEN NULL
-                WHEN btrim(v) ~ '^-?[0-9]+$' THEN btrim(v)::BIGINT
+                WHEN btrim(v) ~ '^-?[0-9]+$' THEN btrim(v)::BIGINT  -- digits, optional minus
                 ELSE lib.fail_as(NULL::BIGINT, v, origin, 'integer') END $$;
 
 -- Decimal numbers, also with sign or in scientific notation: '12.5', '-86.56',
@@ -35,7 +35,7 @@ LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
 CREATE OR REPLACE FUNCTION lib.to_num(v TEXT, origin TEXT) RETURNS NUMERIC
 LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
     SELECT CASE WHEN lib.blank(v) THEN NULL
-                WHEN btrim(v) ~ '^[-+]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][-+]?[0-9]+)?$' THEN btrim(v)::NUMERIC
+                WHEN btrim(v) ~ '^[-+]?([0-9]+\.?[0-9]*|\.[0-9]+)([eE][-+]?[0-9]+)?$' THEN btrim(v)::NUMERIC  -- decimal, optional sign and exponent
                 ELSE lib.fail_as(NULL::NUMERIC, v, origin, 'number') END $$;
 
 -- Dates. fmt is a PostgreSQL to_date pattern, e.g. 'YYYY-MM-DD',
@@ -45,13 +45,13 @@ CREATE OR REPLACE FUNCTION lib.to_date(v TEXT, fmt TEXT, origin TEXT) RETURNS DA
 LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE AS $$
 DECLARE
     pattern TEXT := CASE fmt
-        WHEN 'YYYY-MM-DD'  THEN '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
-        WHEN 'DD-MON-YYYY' THEN '^[0-9]{2}-[A-Za-z]{3}-[0-9]{4}$'
-        WHEN 'MM/DD/YYYY'  THEN '^[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}$' END;
+        WHEN 'YYYY-MM-DD'  THEN '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'  -- 2024-03-31
+        WHEN 'DD-MON-YYYY' THEN '^[0-9]{2}-[A-Za-z]{3}-[0-9]{4}$'  -- 31-MAR-2024
+        WHEN 'MM/DD/YYYY'  THEN '^[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}$' END;  -- 3/31/2024
     d DATE;
 BEGIN
     IF lib.blank(v) THEN RETURN NULL; END IF;
-    IF btrim(v) ~ pattern THEN
+    IF btrim(v) ~ pattern THEN  -- matches the pattern of fmt
         d := to_date(btrim(v), fmt);
         IF to_char(d, fmt) = upper(btrim(v)) OR fmt = 'MM/DD/YYYY' THEN RETURN d; END IF;
     END IF;
@@ -62,7 +62,7 @@ END $$;
 CREATE OR REPLACE FUNCTION lib.to_time(v TEXT, origin TEXT) RETURNS TIME
 LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
     SELECT CASE WHEN lib.blank(v) THEN NULL
-                WHEN btrim(v) ~ '^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]$' THEN btrim(v)::TIME
+                WHEN btrim(v) ~ '^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]$' THEN btrim(v)::TIME  -- 00:00:00 to 23:59:59
                 ELSE lib.fail_as(NULL::TIME, v, origin, 'time HH:MM:SS') END $$;
 
 -- Flags: true/false and yes/no in any letter case.
@@ -84,8 +84,8 @@ LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$ SELECT CASE WHEN lib.blank(v) THEN NU
 CREATE OR REPLACE FUNCTION lib.to_geoid(v TEXT, origin TEXT) RETURNS CHAR(5)
 LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$
     SELECT CASE WHEN lib.blank(v) THEN NULL
-                WHEN btrim(v) ~ '^[0-9]{4,5}$' THEN lpad(btrim(v), 5, '0')
-                WHEN btrim(v) ~ '^[0-9]{1,2}$' THEN lpad(btrim(v), 2, '0') || '000'
+                WHEN btrim(v) ~ '^[0-9]{4,5}$' THEN lpad(btrim(v), 5, '0')  -- 4 or 5 digits
+                WHEN btrim(v) ~ '^[0-9]{1,2}$' THEN lpad(btrim(v), 2, '0') || '000'  -- 1 or 2 digits (state code)
                 ELSE lib.fail_as(NULL::TEXT, v, origin, 'county FIPS code') END::CHAR(5) $$;
 
 -- BDS writes a letter instead of a number when a cell has no value:
@@ -134,14 +134,14 @@ DECLARE
     pos       INT;
     repaired  TEXT;
 BEGIN
-    IF v IS NULL OR v ~ '^[\x01-\x7F]*$' THEN
+    IF v IS NULL OR v ~ '^[\x01-\x7F]*$' THEN  -- only ASCII characters
         RETURN v;                                   -- plain ASCII cannot be broken
     END IF;
     <<pages_loop>>
     FOREACH page_name IN ARRAY pages LOOP
         page := CASE page_name WHEN 'cp437' THEN cp437 WHEN 'cp1252' THEN cp1252 END;
         hex := '';
-        FOREACH code IN ARRAY (SELECT array_agg(ascii(c)) FROM regexp_split_to_table(v, '') c) LOOP
+        FOREACH code IN ARRAY (SELECT array_agg(ascii(c)) FROM regexp_split_to_table(v, '') c) LOOP  -- one row per character
             IF code < 128 THEN
                 pos := code;
             ELSE
@@ -165,12 +165,12 @@ END $$;
 -- Empty or whitespace-only cell -> NULL. Other values are kept as they are
 -- (not trimmed), as in the teammate's clean_tiger.py.
 CREATE OR REPLACE FUNCTION lib.empty_to_null(v TEXT) RETURNS TEXT
-LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$ SELECT CASE WHEN v ~ '^\s*$' THEN NULL ELSE v END $$;
+LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$ SELECT CASE WHEN v ~ '^\s*$' THEN NULL ELSE v END $$;  -- empty or whitespace only
 
 -- OSM (teammate's clean_osm.py) ---------------------------------------------
 -- Control characters (except tab, line feed, carriage return) are removed.
 CREATE OR REPLACE FUNCTION lib.remove_control_chars(v TEXT) RETURNS TEXT
-LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$ SELECT regexp_replace(v, '[\x01-\x08\x0b\x0c\x0e-\x1f\x7f]', '', 'g') $$;
+LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$ SELECT regexp_replace(v, '[\x01-\x08\x0b\x0c\x0e-\x1f\x7f]', '', 'g') $$;  -- control characters except tab, LF, CR
 
 -- Lost letter: a letter that was replaced by U+FFFD ('Calle Ruise�or').
 -- Each U+FFFD stands for one non-ASCII letter. If exactly one name of the
@@ -188,8 +188,8 @@ BEGIN
     SELECT array_agg(name) INTO found
     FROM (SELECT name FROM clean.osm_dict_name
           WHERE len = length(v)
-            AND name ~ ('^' || replace(regexp_replace(v, '([^[:alnum:]_\s�])', '\\\1', 'g'),
-                                       U&'\FFFD', '[^\x01-\x7f]') || '$')
+            AND name ~ ('^' || replace(regexp_replace(v, '([^[:alnum:]_\s�])', '\\\1', 'g'),  -- escape regex characters, keep U+FFFD
+                                       U&'\FFFD', '[^\x01-\x7f]') || '$')  -- U+FFFD = one non-ASCII letter
           LIMIT 2) c;
     RETURN CASE WHEN cardinality(found) = 1 THEN found[1] ELSE v END;
 END $$;

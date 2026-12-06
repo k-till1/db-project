@@ -10,7 +10,7 @@ from extract.common import SourceFormatError, cell_text, check_header, copy_rows
 
 
 def load(conn, data_dir):
-    files = sorted(data_dir.glob("hud*/ZIP-COUNTY_*.xlsx"))
+    files = sorted(data_dir.glob("hud*/ZIP-COUNTY_*.xlsx"))  # hud*/ZIP-COUNTY_<MMYYYY>.xlsx
     if not files:
         raise SourceFormatError(f"no ZIP-COUNTY_*.xlsx below {data_dir}")
     for path in files:

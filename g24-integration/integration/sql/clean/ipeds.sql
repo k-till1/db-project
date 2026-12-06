@@ -1,5 +1,5 @@
 -- Clean IPEDS HD2025: raw.ipeds_hd -> clean.ipeds, clean.dict_state.
--- Typed with the strict casts (an unexpected value stops the load):
+-- Typed with the strict casts:
 --   * empty cells -> NULL, text trimmed (lib.to_text)          (rule IPD-12)
 --   * countycd: leading zero restored ('1089' -> '01089')       (rule IPD-02)
 --   * -2 (not applicable) -> NULL in the key and date columns

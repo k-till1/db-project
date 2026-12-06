@@ -37,7 +37,7 @@ SELECT DISTINCT name, length(name) AS len FROM (
     UNION ALL SELECT tags ->> 'name' FROM raw.osm_way UNION ALL SELECT tags ->> 'addr:street' FROM raw.osm_way
     UNION ALL SELECT tags ->> 'name' FROM raw.osm_relation UNION ALL SELECT tags ->> 'addr:street' FROM raw.osm_relation
 ) n(name)
-WHERE name !~ '^[\x01-\x7f]*$' AND strpos(name, U&'\FFFD') = 0;
+WHERE name !~ '^[\x01-\x7f]*$' AND strpos(name, U&'\FFFD') = 0;  -- not plain ASCII
 CREATE INDEX ON clean.osm_dict_name (len);
 ANALYZE clean.osm_dict_name;
 
@@ -46,14 +46,14 @@ ANALYZE clean.osm_dict_name;
 CREATE TABLE clean.osm_fix AS
 WITH candidate AS (
     SELECT 'node' AS osm_type, osm_id, tags, NULL::JSONB AS members FROM raw.osm_node
-    WHERE tags::TEXT ~ '[^\x01-\x7e]|\\u00(0[1-8bcef]|1[0-9a-f])'
+    WHERE tags::TEXT ~ '[^\x01-\x7e]|\\u00(0[1-8bcef]|1[0-9a-f])'  -- non-ASCII or escaped control character
     UNION ALL
     SELECT 'way', osm_id, tags, NULL FROM raw.osm_way
-    WHERE tags::TEXT ~ '[^\x01-\x7e]|\\u00(0[1-8bcef]|1[0-9a-f])'
+    WHERE tags::TEXT ~ '[^\x01-\x7e]|\\u00(0[1-8bcef]|1[0-9a-f])'  -- non-ASCII or escaped control character
     UNION ALL
     SELECT 'relation', osm_id, tags, members FROM raw.osm_relation
-    WHERE tags::TEXT ~ '[^\x01-\x7e]|\\u00(0[1-8bcef]|1[0-9a-f])'
-       OR members::TEXT ~ '[^\x01-\x7e]|\\u00(0[1-8bcef]|1[0-9a-f])'
+    WHERE tags::TEXT ~ '[^\x01-\x7e]|\\u00(0[1-8bcef]|1[0-9a-f])'  -- non-ASCII or escaped control character
+       OR members::TEXT ~ '[^\x01-\x7e]|\\u00(0[1-8bcef]|1[0-9a-f])'  -- same for member roles
 )
 SELECT osm_type, osm_id, tags AS raw_tags, members AS raw_members,
        lib.osm_clean_tags(tags) AS tags, lib.osm_clean_members(members) AS members
@@ -121,7 +121,7 @@ SELECT o.osm_type, o.osm_id, o.layer, o.tags,
          + CASE WHEN o.tags ->> 'bridge' IN ('yes', 'true', '1') THEN 10 ELSE 0 END
          + CASE WHEN o.tags ->> 'tunnel' IN ('yes', 'true', '1') THEN -10 ELSE 0 END
          + CASE WHEN o.tags ? 'railway' THEN 5 ELSE 0 END
-         + CASE WHEN o.tags ->> 'layer' ~ '^-?[0-9]{1,3}$' THEN 10 * (o.tags ->> 'layer')::INT ELSE 0 END
+         + CASE WHEN o.tags ->> 'layer' ~ '^-?[0-9]{1,3}$' THEN 10 * (o.tags ->> 'layer')::INT ELSE 0 END  -- integer -999..999
        END AS z_order
 FROM obj o
 -- On a county border two counties contain the position: the lower geoid is

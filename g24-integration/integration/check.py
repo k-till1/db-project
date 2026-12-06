@@ -77,7 +77,7 @@ CHECKS = [
      "SELECT count(*) FROM cpivalue WHERE year = 2025 AND oct IS NOT NULL", 0),
     ("BDS: startups (age 0, firms) 2010-2023 suppressed (D)",
      """SELECT count(*) FROM businessdynamicsflag WHERE fagecoarse = 'a) 0' AND measure = 'firms'
-        AND flag = 'D' AND year BETWEEN 2010 AND 2023 AND geoid !~ '999$'""", None),
+        AND flag = 'D' AND year BETWEEN 2010 AND 2023 AND geoid !~ '999$'""", None),  # '999$': not a statewide code
     ("HUD: ZIP-quarters whose tot_ratio sum differs from 1 by more than 0.01",
      """SELECT count(*) FROM (SELECT zip, quarter FROM zipcountyshare GROUP BY zip, quarter
         HAVING abs(sum(tot_ratio) - 1) > 0.01) x""", None),
@@ -87,10 +87,10 @@ CHECKS = [
         AND coalesce(stateorcountry, '') NOT IN (SELECT state_abbr FROM state)""", None),
     ("Form D: issuers without usable ZIP: US, malformed ZIP",
      """SELECT count(*) FROM issuer WHERE zip IS NULL AND stateorcountry IN (SELECT state_abbr FROM state)
-        AND coalesce(zipcode, '') !~ '^[0-9]{5}([- ]?[0-9]{4})?$'""", None),
+        AND coalesce(zipcode, '') !~ '^[0-9]{5}([- ]?[0-9]{4})?$'""", None),  # not a ZIP or ZIP+4
     ("Form D: issuers without usable ZIP: US, well formed but not in HUD",
      """SELECT count(*) FROM issuer WHERE zip IS NULL AND stateorcountry IN (SELECT state_abbr FROM state)
-        AND zipcode ~ '^[0-9]{5}([- ]?[0-9]{4})?$'""", None),
+        AND zipcode ~ '^[0-9]{5}([- ]?[0-9]{4})?$'""", None),  # ZIP or ZIP+4
     ("Form D: issuers with ZIP but no county (filed before 2010 Q1, no HUD file)",
      """SELECT count(*) FROM issuer i JOIN filing f USING (accession_number)
         WHERE i.zip IS NOT NULL AND f.filing_date < '2010-01-01'""", None),

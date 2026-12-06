@@ -11,7 +11,7 @@ from extract.common import SourceFormatError, finish_file, register_file
 
 
 def load(conn, data_dir, dsn):
-    files = sorted(data_dir.glob("tl_*_us_county*/tl_*_us_county.shp"))
+    files = sorted(data_dir.glob("tl_*_us_county*/tl_*_us_county.shp"))  # TIGER county shapefile, any year
     if len(files) != 1:
         raise SourceFormatError(f"expected exactly one tl_*_us_county.shp, found {len(files)}")
     path = files[0]

@@ -7,7 +7,7 @@ import csv
 
 from extract.common import SourceFormatError, check_header, copy_rows, finish_file, register_file
 
-FILES = {"bds*_st_cty.csv": "raw.bds_cty", "bds*_st_cty_fac.csv": "raw.bds_cty_fac"}
+FILES = {"bds*_st_cty.csv": "raw.bds_cty", "bds*_st_cty_fac.csv": "raw.bds_cty_fac"}  # glob: any release year
 
 
 def load(conn, data_dir):

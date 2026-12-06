@@ -1,7 +1,7 @@
 -- Integrate geography: state, panelunit, county.
 -- All sources are read from clean.
 -- County must contain every county code used by any source, otherwise the
--- foreign keys added at the end would fail (or data would have to be dropped).
+-- foreign keys added at the end would fail or ddata would be dropped.
 
 -- All codes used anywhere, with the source that uses it.
 CREATE TEMP TABLE all_codes ON COMMIT DROP AS
@@ -49,14 +49,14 @@ INSERT INTO unit_map VALUES
 -- nest, so the whole state is one unit. 09999 (BDS statewide) stays separate.
 INSERT INTO unit_map
 SELECT geoid, '09000', 'Connecticut' FROM all_codes
-WHERE geoid LIKE '09%' AND geoid <> '09999';
+WHERE geoid LIKE '09%' AND geoid <> '09999';  -- Connecticut (state 09)
 
 INSERT INTO panelunit (unit_id, unit_name)
 SELECT unit_id, max(unit_name) FROM (
     SELECT coalesce(m.unit_id, c.geoid) AS unit_id,
            coalesce(m.unit_name, t.namelsad, b.county, a.name,
-                    CASE WHEN c.geoid ~ '000$' THEN 'State level, no county'
-                         WHEN c.geoid ~ '999$' THEN 'Statewide, not allocated to a county' END)
+                    CASE WHEN c.geoid ~ '000$' THEN 'State level, no county'  -- ends in 000
+                         WHEN c.geoid ~ '999$' THEN 'Statewide, not allocated to a county' END)  -- ends in 999
                AS unit_name
     FROM all_codes c
     LEFT JOIN unit_map m USING (geoid)

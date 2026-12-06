@@ -11,7 +11,7 @@ from extract.common import (SourceFormatError, add_note, cell_text, check_header
 
 
 def load(conn, data_dir):
-    files = sorted(data_dir.glob("bfs_county_apps_annual*.xlsx"))
+    files = sorted(data_dir.glob("bfs_county_apps_annual*.xlsx"))  # any suffix after the name
     if len(files) != 1:
         raise SourceFormatError(f"expected exactly one bfs_county_apps_annual*.xlsx, found {len(files)}")
     path = files[0]

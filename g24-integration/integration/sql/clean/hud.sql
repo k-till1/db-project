@@ -1,14 +1,14 @@
 -- Clean HUD: raw.hud -> clean.hud, plus the ZIP dictionaries for Form D.
 -- quarter: from the file name ZIP-COUNTY_MMYYYY (MM = last month) -> first day of the quarter.
--- geoid:   lib.to_geoid, 2 digit state codes -> SS000 (HUD-02, decision 1).
--- is_duplicate: later copies of a row identical in every column (HUD-04, slide 3-61).
+-- geoid:   lib.to_geoid, 2 digit state codes -> SS000 (HUD-02).
+-- is_duplicate: later copies of a row identical in every column (HUD-04).
 --               Integrate keeps only the first copy, nothing is lost.
 
 DROP TABLE IF EXISTS clean.hud CASCADE;
 CREATE TABLE clean.hud AS
 SELECT h.file_id, h.row_no,
-       make_date(substring(l.file_name FROM '_[0-9]{2}([0-9]{4})\.xlsx$')::INT,
-                 substring(l.file_name FROM '_([0-9]{2})[0-9]{4}\.xlsx$')::INT - 2, 1) AS quarter,
+       make_date(substring(l.file_name FROM '_[0-9]{2}([0-9]{4})\.xlsx$')::INT,  -- year from 'ZIP-COUNTY_032010.xlsx'
+                 substring(l.file_name FROM '_([0-9]{2})[0-9]{4}\.xlsx$')::INT - 2, 1) AS quarter,  -- month from the file name
        h.zip,
        lib.to_geoid(h.geoid, 'hud.geoid') AS geoid,
        lib.to_text(h.city) AS city,
@@ -24,7 +24,7 @@ FROM raw.hud h JOIN raw.load_log l USING (file_id);
 CREATE INDEX ON clean.hud (zip);
 ANALYZE clean.hud;
 
--- Dictionaries (slide 3-72) for Form D: every ZIP with its state, and its cities.
+-- Dictionaries (look-up) for Form D: every ZIP with its state, and its cities.
 CREATE VIEW clean.dict_zip AS
 SELECT zip, max(state) AS state FROM clean.hud GROUP BY zip;
 
