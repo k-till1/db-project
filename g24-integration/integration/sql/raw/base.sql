@@ -1,5 +1,6 @@
 -- Lineage tables shared by all sources. Created once, never dropped by a
 -- normal run, so the history of loaded files stays visible.
+CREATE EXTENSION IF NOT EXISTS postgis;   -- TIGER shapes, IPEDS/OSM points
 CREATE SCHEMA IF NOT EXISTS raw;
 
 CREATE TABLE IF NOT EXISTS raw.load_log (

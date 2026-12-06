@@ -225,11 +225,12 @@ RULES = [
     Rule("FD-39", "formd", "clean", "accession_number", "3-89", "completeness", "population completeness", "flag",
          "Every filing has at least one issuer, one related person and one signature",
          """SELECT f.file_id, f.row_no, f.accession_number AS item,
-                   concat_ws(', ', CASE WHEN NOT EXISTS (SELECT 1 FROM clean.formd_issuer x WHERE x.accession_number = f.accession_number) THEN 'no issuer' END,
-                                   CASE WHEN NOT EXISTS (SELECT 1 FROM clean.formd_relatedperson x WHERE x.accession_number = f.accession_number) THEN 'no related person' END,
-                                   CASE WHEN NOT EXISTS (SELECT 1 FROM clean.formd_signature x WHERE x.accession_number = f.accession_number) THEN 'no signature' END) AS value
+                   concat_ws(', ', CASE WHEN i.accession_number IS NULL THEN 'no issuer' END,
+                                   CASE WHEN r.accession_number IS NULL THEN 'no related person' END,
+                                   CASE WHEN s.accession_number IS NULL THEN 'no signature' END) AS value
             FROM clean.formd_filing f
-            WHERE NOT EXISTS (SELECT 1 FROM clean.formd_issuer x WHERE x.accession_number = f.accession_number)
-               OR NOT EXISTS (SELECT 1 FROM clean.formd_relatedperson x WHERE x.accession_number = f.accession_number)
-               OR NOT EXISTS (SELECT 1 FROM clean.formd_signature x WHERE x.accession_number = f.accession_number)""", 0),
+            LEFT JOIN (SELECT DISTINCT accession_number FROM clean.formd_issuer) i USING (accession_number)
+            LEFT JOIN (SELECT DISTINCT accession_number FROM clean.formd_relatedperson) r USING (accession_number)
+            LEFT JOIN (SELECT DISTINCT accession_number FROM clean.formd_signature) s USING (accession_number)
+            WHERE i.accession_number IS NULL OR r.accession_number IS NULL OR s.accession_number IS NULL""", 0),
 ]

@@ -1,15 +1,24 @@
 """Clean rules for BDS (clean tables: sql/clean/bds.sql)."""
 from clean.rules.base import NO_ROW, Rule
 
+# The 24 measure columns of both BDS files, as (name, value) pairs for the cell checks.
+MEASURES = ["firms", "estabs", "emp", "denom", "estabs_entry", "estabs_entry_rate", "estabs_exit",
+            "estabs_exit_rate", "job_creation", "job_creation_births", "job_creation_continuers",
+            "job_creation_rate_births", "job_creation_rate", "job_destruction", "job_destruction_deaths",
+            "job_destruction_continuers", "job_destruction_rate_deaths", "job_destruction_rate",
+            "net_job_creation", "net_job_creation_rate", "reallocation_rate", "firmdeath_firms",
+            "firmdeath_estabs", "firmdeath_emp"]
+CELLS = "CROSS JOIN LATERAL (VALUES " + ", ".join(f"('{m}', {m})" for m in MEASURES) + ") e(key, value)"
+
 RULES = [
     Rule("BDS-01", "bds", "raw", "24 measures", "3-88, 3-96", "accuracy", "syntactic accuracy", "flag",
          "Every measure cell is a number or a flag D, N, X (codebook S does not occur)",
-         """SELECT file_id, row_no, st || cty || ' ' || year || ' ALL ' || e.key AS item, e.value
-            FROM raw.bds_cty b CROSS JOIN LATERAL jsonb_each_text(to_jsonb(b) - 'file_id' - 'row_no' - 'year' - 'st' - 'cty') e
+         f"""SELECT file_id, row_no, st || cty || ' ' || year || ' ALL ' || e.key AS item, e.value
+            FROM raw.bds_cty b {CELLS}
             WHERE e.value IS NULL OR (e.value !~ '^-?[0-9]+(\\.[0-9]+)?$' AND e.value NOT IN ('D', 'N', 'X'))
             UNION ALL
             SELECT file_id, row_no, st || cty || ' ' || year || ' ' || fagecoarse || ' ' || e.key, e.value
-            FROM raw.bds_cty_fac b CROSS JOIN LATERAL jsonb_each_text(to_jsonb(b) - 'file_id' - 'row_no' - 'year' - 'st' - 'cty' - 'fagecoarse') e
+            FROM raw.bds_cty_fac b {CELLS}
             WHERE e.value IS NULL OR (e.value !~ '^-?[0-9]+(\\.[0-9]+)?$' AND e.value NOT IN ('D', 'N', 'X'))""", 0),
     Rule("BDS-02", "bds", "clean", "24 measures", "3-89", "completeness", "column completeness", "standardize",
          "Cell holds a flag D/N/X instead of a number. Measure becomes NULL, letter kept in clean.bds_flag.",

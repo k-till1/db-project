@@ -9,7 +9,8 @@
 CREATE VIEW v_issuer_county AS
 WITH hud_quarter AS MATERIALIZED (      -- the 66 quarters, computed once
     SELECT DISTINCT quarter FROM zipcountyshare
-), quarter_map AS (                     -- filing quarter -> HUD quarter used (about 75 rows)
+), quarter_map AS MATERIALIZED (        -- filing quarter -> HUD quarter used (about 75 rows),
+                                        -- computed once (not again in every join condition)
     SELECT fq.quarter AS filing_quarter,
            (SELECT max(h.quarter) FROM hud_quarter h WHERE h.quarter <= fq.quarter) AS hud_quarter
     FROM (SELECT DISTINCT date_trunc('quarter', filing_date)::DATE AS quarter FROM filing) fq

@@ -1,3 +1,5 @@
+-- clean.arwu_cell reads both raw tables; it is rebuilt by sql/clean/arwu.sql.
+DROP VIEW IF EXISTS clean.arwu_cell;
 DROP TABLE IF EXISTS raw.arwu;
 -- The file has no header in line 1, but the header line is repeated 20 times
 -- inside the file (one per edition, except the first). Those lines go to
