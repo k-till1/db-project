@@ -1,30 +1,24 @@
 import argparse
+import glob
 import json
+import os
+import re
 
 import pandas as pd
-import psycopg
-from psycopg import sql
 
-# Special values the Census API returns instead of a number:
-# https://www.census.gov/data/developers/data-sets/acs-1year/notes-on-acs-estimate-and-annotation-values.html
 SPECIAL_CODES = {"-999999999", "-888888888", "-666666666", "-555555555", "-333333333", "-222222222"}
+NUMBER_COLUMNS = ["b01003_001e", "b19013_001e", "b17001_001e", "b17001_002e", "b14001_008e", "b14001_009e"]
+LOST_LETTER = re.compile(r"[?�]")                    # '?' or '�' where a letter was lost
 
 
-def read_json(path):
-    """The API returns a list of lists: first list = column names, then one list per county."""
-    with open(path, encoding="utf-8") as f:                # UTF-8, so 'Doña Ana' stays correct
+def read_year(path):
+    """Read one acs5_YYYY.json file into a DataFrame and add the year from the file name."""
+    with open(path, encoding="utf-8") as f:
         data = json.load(f)
-    header, rows = data[0], data[1:]
-    columns, seen = [], {}
-    for h in header:                                       # NAME, ..., NAME -> name, ..., name_2
-        h = h.lower()
-        seen[h] = seen.get(h, 0) + 1
-        columns.append(h if seen[h] == 1 else f"{h}_{seen[h]}")
-    return pd.DataFrame(rows, columns=columns, dtype=object)
-
-
-def is_number_column(column):
-    return column.startswith("b01001_") and column.endswith(("e", "m"))
+    df = pd.DataFrame(data[1:], columns=[c.lower() for c in data[0]], dtype=object)
+    df.insert(0, "year", int(re.search(r"(\d{4})", os.path.basename(path)).group(1)))
+    df.insert(1, "geoid", df["state"] + df["county"])     # '48' + '075' -> '48075'
+    return df
 
 
 def empty_to_none(value):
@@ -34,69 +28,84 @@ def empty_to_none(value):
 
 
 def clean_number(value):
-    """'225210' -> 225210; a special code -> None."""
+    """'7059' -> 7059; None or a special code -> None."""
     if value is None or value in SPECIAL_CODES:
         return None
     return int(value)
 
 
-def clean(df):
-    cleaned = df.copy()
+def repair_names(df):
+    """'Do?a Ana County, New Mexico' -> 'Doña Ana County, New Mexico', using the
+    spelling of the same geoid in the other years (only if exactly one spelling fits)."""
+    good = df[~df["name"].str.contains(LOST_LETTER)]
+    spellings = good.groupby("geoid")["name"].apply(set)  # geoid -> all correct spellings
+
+    def repair(row):
+        if not LOST_LETTER.search(row["name"]):
+            return row["name"]
+        # 'Do?a Ana County, ...' -> pattern ^Do[one non-ASCII letter]a Ana County, ...$
+        pieces = [re.escape(piece) for piece in LOST_LETTER.split(row["name"])]
+        pattern = re.compile("^" + r"[^\x00-\x7f]".join(pieces) + "$")
+        candidates = [n for n in spellings.get(row["geoid"], set()) if pattern.match(n)]
+        return candidates[0] if len(candidates) == 1 else row["name"]
+
+    return df.apply(repair, axis=1)
+
+
+def clean(raw):
+    cleaned = raw.copy()
     for column in cleaned.columns:
-        cleaned[column] = cleaned[column].map(empty_to_none)
-        if is_number_column(column):
-            # build the column as plain Python values (int or None); pandas' .map would
-            # turn the column into floats with NaN (225210.0), which is not an INTEGER
-            cleaned[column] = pd.Series([clean_number(v) for v in cleaned[column]],
+        if column != "year":
+            # list + dtype=object keeps real None values (pandas' .map would turn them into NaN)
+            cleaned[column] = pd.Series([empty_to_none(v) for v in cleaned[column]],
                                         index=cleaned.index, dtype=object)
+    cleaned["name"] = repair_names(cleaned)
+    for column in NUMBER_COLUMNS:
+        # plain Python values (int or None); pandas' .map would give floats (7059.0) and NaN
+        cleaned[column] = pd.Series([clean_number(v) for v in cleaned[column]],
+                                    index=cleaned.index, dtype=object)
     return cleaned
 
 
-def load_table(conn, table, df, integer_columns=()):
-    """Create `table` (INTEGER for integer_columns, TEXT otherwise) and bulk-load it with COPY."""
-    schema, name = table.split(".")
-    target = sql.SQL("{}.{}").format(sql.Identifier(schema), sql.Identifier(name))
-    definitions = [sql.SQL("{} {}").format(sql.Identifier(c),
-                                           sql.SQL("INTEGER" if c in integer_columns else "TEXT"))
-                   for c in df.columns]
-    conn.execute(sql.SQL("CREATE SCHEMA IF NOT EXISTS {}").format(sql.Identifier(schema)))
-    conn.execute(sql.SQL("DROP TABLE IF EXISTS {}").format(target))
-    conn.execute(sql.SQL("CREATE TABLE {} ({})").format(target, sql.SQL(", ").join(definitions)))
-    columns = sql.SQL(", ").join(sql.Identifier(c) for c in df.columns)
-    with conn.cursor().copy(sql.SQL("COPY {} ({}) FROM STDIN").format(target, columns)) as copy:
-        for row in df.itertuples(index=False):
-            copy.write_row(list(row))                      # None -> NULL
-
-
 def report(raw, cleaned):
+    print("rows per year:", raw.groupby("year").size().to_dict())
     print(f"rows: raw={len(raw)}  clean={len(cleaned)}  (must be equal)")
-    codes = {}
-    for column in raw.columns:
-        if is_number_column(column):
-            for code in raw[column][raw[column].isin(SPECIAL_CODES)]:
-                codes[code] = codes.get(code, 0) + 1
-    print("special codes replaced by NULL:", codes or "none")
-    nulls = cleaned.isna().sum()
-    print(f"NULL cells after cleaning: {int(nulls.sum())} "
-          f"(of which annotation columns: {int(nulls[nulls.index.str.endswith(('ea', 'ma'))].sum())})")
+    print(f"duplicate (year, geoid): {cleaned.duplicated(['year', 'geoid']).sum()}  (must be 0)")
+
+    print("\nempty cells -> None:")
+    for column in NUMBER_COLUMNS:
+        for _, row in raw[raw[column].isna()].iterrows():
+            print(f"  {row['year']} {row['name']}: {column}")
+
+    print("\nspecial codes -> None:")
+    for column in NUMBER_COLUMNS:
+        for _, row in raw[raw[column].isin(SPECIAL_CODES)].iterrows():
+            print(f"  {row['year']} {row['name']}: {column} = {row[column]}")
+
+    print("\nnames repaired:")
+    changed = raw["name"] != cleaned["name"]
+    for (year, before), after in zip(raw.loc[changed, ["year", "name"]].values, cleaned.loc[changed, "name"]):
+        print(f"  {year}: {before!r} -> {after!r}")
+    left = cleaned["name"].str.contains(LOST_LETTER).sum()
+    print(f"names still containing '?' or '�': {left}")
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Clean the ACS B01001 JSON and load it into PostgreSQL")
-    parser.add_argument("json_file", help="saved Census API response (JSON)")
-    parser.add_argument("--dsn", default="host=localhost port=5433 dbname=project user=postgres",
-                        help="PostgreSQL connection string")
+    parser = argparse.ArgumentParser(description="Clean the ACS 5-year county JSON files into one CSV")
+    parser.add_argument("folder", help="folder with acs5_YYYY.json files")
+    parser.add_argument("csv_out", help="output CSV file")
     args = parser.parse_args()
 
-    raw = read_json(args.json_file)
+    paths = sorted(glob.glob(os.path.join(args.folder, "acs5_*.json")))
+    if not paths:
+        raise SystemExit(f"no acs5_*.json files found in {args.folder}")
+    raw = pd.concat([read_year(p) for p in paths], ignore_index=True)
+
     cleaned = clean(raw)
     report(raw, cleaned)
 
-    number_columns = [c for c in cleaned.columns if is_number_column(c)]
-    with psycopg.connect(args.dsn) as conn:                # one transaction: all or nothing
-        load_table(conn, "raw.acs_b01001", raw)
-        load_table(conn, "clean.acs_b01001", cleaned, integer_columns=number_columns)
-    print("loaded raw.acs_b01001 and clean.acs_b01001")
+    cleaned.to_csv(args.csv_out, index=False, encoding="utf-8")   # None -> empty field
+    print(f"\nwrote {len(cleaned)} rows from {len(paths)} files to {args.csv_out}")
 
 
 if __name__ == "__main__":
